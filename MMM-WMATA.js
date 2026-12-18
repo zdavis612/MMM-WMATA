@@ -100,17 +100,11 @@ Module.register("MMM-WMATA", {
 
                     break;
                 case "WMATA_BUS_TIMES_DATA":
-                    console.log(`received data ${payload.busPredictions}`);
-                    console.debug(payload.busPredictions);
-
                     this.busTimesLastUpdatedTimestamp = now.format("x");
                     this.busTimesLastUpdatedFormatted = now.format("MMM D - h:mm:ss a");
                     this.activeBusStops = Object.keys(payload.busPredictions).filter((stopID) => {
                         return payload.busPredictions[stopID].predictions.length > 0;
                     });
-
-                    console.log("active stops");
-                    console.debug(this.activeBusStops);
 
                     this.formattedBusData = this.formatBuses(payload.busPredictions);
 

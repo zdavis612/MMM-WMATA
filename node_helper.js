@@ -1,5 +1,15 @@
 const NodeHelper = require('node_helper');
 const Log = require("logger");
+const {
+    buildPredictions,
+    decodeRealtimeFeed,
+    formatPredictions,
+    parseStaticData,
+} = require("./bus-predictions");
+
+const BUS_STATIC_DATA_URL = "https://api.wmata.com/gtfs/bus-gtfs-static.zip";
+const BUS_TRIP_UPDATES_URL = "https://api.wmata.com/gtfs/bus-gtfsrt-tripupdates.pb";
+const BUS_STATIC_DATA_CACHE_MS = 6 * 60 * 60 * 1000;
 
 module.exports = NodeHelper.create({
     start() {
@@ -11,6 +21,9 @@ module.exports = NodeHelper.create({
         this.outstandingBusTimeRequest = false;
         this.outstandingTrainIncidentRequest = false;
         this.outstandingBusIncidentRequest = false;
+
+        this.busStaticData = null;
+        this.busStaticDataLoadedAt = 0;
     },
 
     socketNotificationReceived(notification, payload) {
@@ -98,21 +111,21 @@ module.exports = NodeHelper.create({
     },
 
     getBusTimes(payload) {
-        console.debug(payload.busStops);
-        const busPredictions = {};
+        Promise.all([
+            this.getBusStaticData(),
+            this.getBusTripUpdates(),
+        ])
+            .then(([staticData, feedBuffer]) => {
+                const feed = decodeRealtimeFeed(feedBuffer);
+                const now = Math.floor(Date.now() / 1000);
+                const predictionsByStop = buildPredictions(feed, staticData, now);
+                const busPredictions = formatPredictions(
+                    payload.busStops,
+                    staticData,
+                    predictionsByStop,
+                    (stopID) => Log.warn(`Bus stop ${stopID} was not found in WMATA's current GTFS data`)
+                );
 
-        const busFetches = payload.busStops.map(stopID => this.getBusStopPrediction(stopID));
-
-        Promise.all(busFetches)
-            .then(responses => {
-                responses.map((r) => {
-                    busPredictions[r.stopID] = r;
-                });
-            })
-            .then(() => {
-                console.debug(busPredictions);
-            })
-            .then(() => {
                 this.sendSocketNotification("WMATA_BUS_TIMES_DATA", {
                     identifier: payload.identifier,
                     busPredictions
@@ -123,10 +136,31 @@ module.exports = NodeHelper.create({
             });
     },
 
-    getBusStopPrediction(stopID) {
-        const url = `https://api.wmata.com/NextBusService.svc/json/jPredictions?StopID=${stopID}`;
+    getBusStaticData() {
+        if (this.busStaticData && Date.now() - this.busStaticDataLoadedAt < BUS_STATIC_DATA_CACHE_MS) {
+            return Promise.resolve(this.busStaticData);
+        }
 
-        return fetch(url, {
+        return fetch(BUS_STATIC_DATA_URL, {
+            method: "GET",
+            headers: { "api_key": this.apiKey },
+        })
+            .then((response) => {
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                return response.arrayBuffer();
+            })
+            .then((data) => parseStaticData(Buffer.from(data)))
+            .then((staticData) => {
+                this.busStaticData = staticData;
+                this.busStaticDataLoadedAt = Date.now();
+                return staticData;
+            });
+    },
+
+    getBusTripUpdates() {
+        return fetch(BUS_TRIP_UPDATES_URL, {
             method: "GET",
             headers: {
                 "api_key": this.apiKey,
@@ -136,18 +170,7 @@ module.exports = NodeHelper.create({
                 if (!response.ok) {
                     throw new Error(`HTTP error! status: ${response.status}`);
                 }
-                return response.json();
-            })
-            .then((data) => {
-                const stopPredictions = data['Predictions'];
-
-                return { stopID: stopID,
-                         predictions: stopPredictions,
-                         locationName: data['StopName']};
-            })
-            .catch((error) => {
-                Log.error(`Error fetching bus stop prediction for ${stopID}: ${error}`);
-                return { stopID: stopID, predictions: [], locationName: "Error" };
+                return response.arrayBuffer();
             });
     },
 
