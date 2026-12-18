@@ -19,7 +19,13 @@
   },
   "license": "MIT",
   "scripts": {
-    "lint": "npx eslint"
+    "lint": "npx eslint",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "csv-parse": "^6.2.1",
+    "gtfs-realtime-bindings": "^3.0.0",
+    "unzipper": "^0.12.5"
   },
   "devDependencies": {
     "@eslint/js": "^9.15.0",

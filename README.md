@@ -52,7 +52,7 @@ These are the possible options:
 | `showTrainIncidents`            | <p>Whether to fetch and show train incident information.</p><p>**Type:** `boolean`<br>**Default value**: `true`</p>|
 | `trainIncidentUpdateInterval`   | <p>The time in seconds between train incident updates.</p><p>**Type:** `integer`<br>**Example:** `60` (The train incidents will be refreshed every 60 seconds (1 minute).)<br>**Default value:** `300` (5 minute)<br>**Unit:** `seconds`</p>|
 | `trainFilterFn`                 | <p>A custom function to filter which trains are displayed.</p><p>**Type:** `function`<br>**Default value:** All trains are displayed.<br>**Note**: See below for information on providing a custom function.</p>|
-| `busStops`                      | <p>A list of bus stop IDs to fetch times for.</p><p>**Type:** `array`<br>**Example:** `['1001195', '1001196']`<br>**Default value:** `[]`</p>|
+| `busStops`                      | <p>A list of bus stop IDs to fetch times for. Use a GTFS `stop_id` or `stop_code` from WMATA's current bus GTFS feed. Existing WMATA API stop IDs are supported when they match a current GTFS `stop_code`.</p><p>**Type:** `array`<br>**Example:** `['1001195', '1001196']`<br>**Default value:** `[]`</p>|
 | `busUpdateInterval`             | <p>The time in seconds between bus stop updates.</p><p>**Type:** `integer`<br>**Example:** `60` (The bus times will be refreshed every 60 seconds (1 minute).)<br>**Default value:** `60` (1 minute)<br>**Unit:** `seconds`</p>|
 | `showEmptyBusStops`             | <p>Whether to show bus stops that don't have expected arrivals.</p><p>**Type:** `boolean`<br>**Example:** `true` (Bus stops will be shown even if there are no currently predicted buses.)<br>**Default value:** `true`</p>|
 | `busStopFilterFn`               | <p>A custom function to filter which bus stops are fetched at a given time.</p><p>**Type:** `function`<br>See notes below.<br>**Default value:** All specified buses are fetched at the given interval.<br>**Note**: See below for information on providing a custom function.</p>|
@@ -104,14 +104,9 @@ trainFilterFn: (train) => train.MinNumber >= 5,
 ```
 
 ## Bus Stop Filter Functions
-The train and bus APIs work slightly differently.  We can make a single API call with all the list of train stops and parse them locally to show trains per station.
-However, the bus stop API works differently - we must make a single API call per stop.  To make matters more complicated, buses tend to have separate stops per direction,
-and in many cases will stop at very similar locations, but technically be separate stops even in the same directions.
-Many times buses only run to a given "stop" for a few hours a day, even though the line may be active in different directions for different parts of the day.  Providing dozens
-of bus stops could easily exhaust the free API limit and most would be checking on bus stops that are not active at a given point during the day.
+Bus predictions are read from WMATA's GTFS-realtime Trip Updates feed, so one feed request provides arrivals for all configured stops. Bus stops often have separate IDs for each direction, and many only operate for a few hours a day.
 
-In order to avoid exhausting the API limit, you can provide a function in your configuration file that will allow you to remove a given bus stop from being
-fetched outside of hours of expected operation.  The default function is to fetch all bus stops at the given `busUpdateInterval`.
+You can provide a function in your configuration file to limit which configured stops are included in the module's results outside of their expected operating hours. Stops with active predictions continue to be included. The default function includes all configured stops at each `busUpdateInterval`.
 
 ### Example
 
