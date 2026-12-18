@@ -96,7 +96,10 @@ test("decodes the GTFS-realtime protobuf response", () => {
         }],
     }).finish();
 
-    const feed = decodeRealtimeFeed(encoded);
+    const feed = decodeRealtimeFeed(encoded.buffer.slice(
+        encoded.byteOffset,
+        encoded.byteOffset + encoded.byteLength
+    ));
     const predictions = buildPredictions(feed, staticData, now);
 
     assert.equal(predictions.get("gtfs-stop")[0].RouteID, "A1");

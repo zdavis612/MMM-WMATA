@@ -169,7 +169,8 @@ function formatPredictions(stopIDs, staticData, predictionsByStop, onUnknownStop
 }
 
 function decodeRealtimeFeed(buffer) {
-    return GtfsRealtimeBindings.transit_realtime.FeedMessage.decode(buffer);
+    const bytes = buffer instanceof ArrayBuffer ? Buffer.from(buffer) : buffer;
+    return GtfsRealtimeBindings.transit_realtime.FeedMessage.decode(bytes);
 }
 
 module.exports = {
